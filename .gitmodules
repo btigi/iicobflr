@@ -1,0 +1,3 @@
+[submodule "iifolder"]
+	path = src/iifolder
+	url = https://github.com/btigi/iiFolder.git
