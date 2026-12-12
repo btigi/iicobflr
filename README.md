@@ -44,3 +44,7 @@ C:\Windows\System32\regsvr32.exe /u "C:\path\to\iicobflr.dll"
 ```
 
 Restart Explorer afterward.
+
+## Licencing
+
+iicobflr is licensed under the MIT license. Full licence details are available in LICENCE.md
