@@ -1,0 +1,50 @@
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $msbuild = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe | Select-Object -First 1
+          if (-not $msbuild) { throw "MSBuild was not found" }
+          & $msbuild src\iicobflr.sln /p:Configuration=Release /p:Platform=x64 /m
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Zip
+        shell: pwsh
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          $safe = $env:TAG -replace '[\\/:*?"<>|]', '-'
+          $dll = "src\bin\x64\Release\iicobflr.dll"
+          if (-not (Test-Path $dll)) { throw "Build did not produce $dll" }
+          if (-not (Test-Path README.md)) { throw "README.md was not found" }
+          $stage = Join-Path $env:RUNNER_TEMP "release"
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          Copy-Item $dll, README.md -Destination $stage
+          $zip = Join-Path $env:GITHUB_WORKSPACE "iicobflr-$safe.zip"
+          Push-Location $stage
+          try { Compress-Archive -Path iicobflr.dll, README.md -DestinationPath $zip }
+          finally { Pop-Location }
+          "ZIP_NAME=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Attach to release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload $env:TAG $env:ZIP_NAME --clobber
